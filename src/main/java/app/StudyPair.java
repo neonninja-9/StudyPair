@@ -7,6 +7,7 @@ import java.time.*;
 import java.util.*;
 import org.bson.Document;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -30,11 +31,24 @@ public class StudyPair {
         this.accounts = accounts;
     }
 
+    @PostMapping(value="/api/account/login", headers="X-StudyPair", consumes="application/json")
+    public Map<String,Object> login(@RequestBody Accounts.Login login, HttpServletRequest req, HttpServletResponse res) {
+        int me = accounts.authenticate(login,req,res);
+        long start = System.nanoTime();
+        var result = snapshot(me);
+        res.addHeader("Server-Timing","progress;dur="+Accounts.elapsed(start));
+        return result;
+    }
+
     @GetMapping("/api/study")
-    public Map<String,Object> read(HttpServletRequest request) {
-        int me = accounts.user(request);
+    public Map<String,Object> read(HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader("Cache-Control","no-store");
+        return snapshot(accounts.user(request));
+    }
+
+    private Map<String,Object> snapshot(int me) {
         var db = new TreeMap<String,Object>();
-        for (Document entry : entries.find())
+        for (Document entry : entries.find().batchSize(500))
             db.put(entry.getString("_id"), List.of(entry.get("revision"),entry.getString("value")));
         return Map.of("me",me,"db",db);
     }

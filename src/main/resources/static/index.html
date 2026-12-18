@@ -100,9 +100,17 @@ ${Array.from({length:37},(_,i)=>`<use href="#tree" transform="translate(${i<24?3
 <path fill="#0b433c" d="M300 165Q430 198 490 280H300M525 280Q614 210 700 198V280"/>
 ${[370,407,442,632,664,696].map((x,i)=>`<use href="#tree" transform="translate(${x} ${[105,144,192,181,137,100][i]}) scale(${[2.5,1.9,1.4,1.3,2,2.5][i]})" fill="#093e37"/>`).join('')}<rect width="700" height="280" fill="url(#fade)"/></svg>`
 let db={},me=0,tab='Dashboard',filter=0,q='',timer,live=false,busy=false,refreshing=false,queue=[],failed=false,sequence=0
-let signedIn=false
+let signedIn=false,loginTiming=''
+function timingInfo(response,start){
+ const ms=Math.round(performance.now()-start),part={}
+ for(const match of (response.headers.get('Server-Timing')||'').matchAll(/(profile|verify|session|progress);dur=(\d+)/g))part[match[1]]=Number(match[2])
+ if(part.verify===undefined)return 'Sign-in took '+ms+' ms.'
+ const database=part.profile+part.session+part.progress
+ const other=Math.max(0,ms-part.verify-database)
+ return 'Sign-in took '+ms+' ms. Account check '+part.verify+' ms, database '+database+' ms, network and other work '+other+' ms.'
+}
 function login(message='',profile=me){
- signedIn=false;live=false;sequence++;closeBox();$('modal').innerHTML=''
+ loginTiming='';signedIn=false;live=false;sequence++;closeBox();$('modal').innerHTML=''
  $('nav').innerHTML=$('account').innerHTML=$('status').textContent=''
  $('app').innerHTML=`<div class="card signin"><div class="hero">${art}<span class="tag">StudyPair</span><h1>Spring Boot</h1></div>
  <form id="login" class="stack"><h2>Sign in to study</h2>
@@ -110,6 +118,7 @@ function login(message='',profile=me){
  <label>Password<div class="passwordWrap"><input name="password" type="password" id="password" required maxlength="128" autocomplete="current-password" placeholder="Enter your password"><button type="button" id="reveal">Show</button></div></label>
  <label class="remember"><input type="checkbox" id="remember">Remember me for 30 days</label>
  <p id="message" role="alert" class="error"></p><button id="submitLogin" class="btn primary">Sign in</button></form></div>`
+ if(!queue.length){try{profile=localStorage.getItem('studypair.profile')==='Sourav'?1:profile}catch{}}
  $('profile').selectedIndex=profile
  $('profile').disabled=queue.length>0
  $('message').textContent=message
@@ -118,18 +127,26 @@ function login(message='',profile=me){
  e.preventDefault()
  const submit=$('submitLogin')
  if(submit.disabled)return
+ const start=performance.now()
+ $('message').textContent=''
  submit.disabled=true;submit.textContent='Signing in…'
+ const wait=setTimeout(()=>{submit.textContent='Still connecting…'},3500)
  try{
  const res=await accountRequest('login',{username:$('profile').value,password:$('password').value,remember:$('remember').checked})
  const data=await res.json()
  if(queue.length&&me!==data.me)throw Error('401')
+ try{localStorage.setItem('studypair.profile',data.me===1?'Sourav':'Gourav')}catch{}
+ loginTiming=timingInfo(res,start)
  me=data.me;signedIn=true;live=false
  $('password').value=''
- if(queue.length)await flush();else await refresh()
+ if(queue.length){render();await flush()}
+ else if(data.db){db=data.db;live=true;render()}
+ else await refresh()
  }catch(e){
- $('message').textContent=errorMessage(e.message)
+ if($('message'))$('message').textContent=e.name==='TimeoutError'?'Sign-in timed out. Check your connection and try again.':errorMessage(e.message)
  submit.disabled=false;submit.textContent='Sign in'
- }}
+ }finally{clearTimeout(wait)}
+ }
 }
 function errorMessage(code){
  return ({401:'Check your profile and password.',428:'This profile needs a first password. Set a distinct 12–128 character password in Render for this profile.',429:'Too many attempts. Please wait a minute.',400:'Choose a different password with 12–128 characters.',409:'Account updated elsewhere. Sign in again.'})[code]||'Cannot reach the account service. Check the connection and try again.'
@@ -166,22 +183,25 @@ async function refresh(){
  try{
  const data=await api()
  if(!signedIn||busy||queue.length||at!==sequence)return
- if(live&&me!==data.me){location.reload();return}
+ if($('nav').innerHTML&&me!==data.me){location.reload();return}
  let changed=!live||JSON.stringify(db)!==JSON.stringify(data.db)
  me=data.me;db=data.db;live=true
  if(changed)render()
  }catch(e){
+ if(at!==sequence||!signedIn)return
  if(e.message==='401'){db={};login();return}
- if($('nav').innerHTML){live=false;render()}
+ if($('nav').innerHTML){live=false;renderStatus()}
  else login('Could not load progress. Check your connection and try again.')
  }finally{refreshing=false}
 }
-function set(key,value){
+function enqueue(key,value){
  sequence++
  const revision=db[key]?.[0]||0
  db[key]=[revision+1,value]
  queue.push({key,value,revision})
- render();flush()
+}
+function set(key,value){
+ enqueue(key,value);render();flush()
 }
 async function flush(){
  if(busy||!signedIn)return
@@ -194,18 +214,25 @@ async function flush(){
  let rejected=queue.shift()
  queue=queue.filter(x=>x.key!==rejected.key)
  live=false
- if(rejected.key.startsWith('n'))show('Note could not be saved','<p>Copy your draft and reopen the latest note.</p><textarea readonly>'+esc(rejected.value)+'</textarea>')
+ if(rejected.key.startsWith('n')||rejected.key.startsWith('task'))show('Edit could not be saved','<p>Copy your draft and reopen the latest version.</p><textarea readonly>'+esc(rejected.key.startsWith('task')?rejected.value.slice(2):rejected.value)+'</textarea>')
  else toast('Edit rejected. Refreshing the latest progress.')
  continue
  }
  failed=true;live=false;break
  }}
- busy=false;render();if(!queue.length)await refresh()
+ busy=false;renderStatus();if(!queue.length)await refresh()
 }
-function syncBox(){show('Account',`<p>Signed in as ${n(me)}. Both partners can see notes, daily progress and project tasks.</p><p>${esc($('status').textContent)}</p><button class="btn primary" onclick="closeBox();queue.length?flush():refresh()">Sync now</button>${queue.length?'':'<button class="btn" onclick="changePassword()">Change password</button><button class="btn" onclick="logout()">Sign out</button>'}`)}
+function syncBox(){show('Account',`<p>Signed in as ${n(me)}. Both partners can see notes, daily progress and project tasks.</p><p>${esc($('status').textContent)}</p>${loginTiming?'<details><summary>Sign-in timing</summary><p class="muted">'+esc(loginTiming)+'</p></details>':''}<button class="btn primary" onclick="closeBox();queue.length?flush():refresh()">Sync now</button>${queue.length?'':'<button class="btn" onclick="changePassword()">Change password</button><button class="btn" onclick="logout()">Sign out</button>'}`)}
 window.addEventListener('beforeunload',e=>{if(queue.length){e.preventDefault();e.returnValue=true}})
-setInterval(()=>{if(signedIn){if(queue.length)flush();else refresh()}},10000)
-const get=(k,d='')=>db[k]?.[1]??d,n=i=>esc(get('name'+i,['Gourav','Sourav'][i])),face=i=>`<span class="face ${i?'purple':''}">${esc(Array.from(['G','S'][i])[0].toUpperCase())}</span>`,day=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'}),date=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),done=(p,i)=>get('d'+p+'_'+i),ids=course.map((_,i)=>i),people=[0,1],count=p=>ids.filter(i=>done(p,i)).length
+function syncVisible(){
+ if(!signedIn)return
+ if(queue.length)flush()
+ else if(!document.hidden)refresh()
+}
+setInterval(syncVisible,10000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncVisible()})
+const indiaDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'})
+const get=(k,d='')=>db[k]?.[1]??d,n=i=>esc(get('name'+i,['Gourav','Sourav'][i])),face=i=>`<span class="face ${i?'purple':''}">${esc(Array.from(['G','S'][i])[0].toUpperCase())}</span>`,day=()=>indiaDay.format(new Date()),date=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}),done=(p,i)=>get('d'+p+'_'+i),ids=course.map((_,i)=>i),people=[0,1],count=p=>ids.filter(i=>done(p,i)).length
 function toast(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3500)}
 
 function show(title,content){$('modal').innerHTML=`<div class="spread"><h2>${title}</h2><button aria-label="Close" onclick="closeBox()">${icon('close')}</button></div>`+content;$('modal').showModal()}
@@ -215,36 +242,60 @@ const pick=()=>Number(get('pick'+day(),ids.find(i=>!done(0,i)||!done(1,i))??45))
 function choose(i){set('pick'+day(),String(i));closeBox();window.scrollTo(0,0);toast('Today’s focus updated')}
 function picker(){show('Choose today’s focus',`<label>Shared video<select id="choice">${ids.map(i=>`<option value="${i}" ${i===pick()?'selected':''}>${i+1}. ${course[i][0]}</option>`).join('')}</select></label><button class="btn primary" onclick="choose(+$('choice').value)">Set for today</button>`)}
 function mark(p,i){if(me!==p)return;if(done(p,i)){show('Undo completion?',`<p>${n(p)} completed #${i+1} on ${esc(done(p,i))}.</p><button class="btn" onclick="closeBox();set('d${p}_${i}','')">Mark unfinished</button>`);return}
-if(!db['pick'+day()])set('pick'+day(),String(pick()));set('d'+p+'_'+i,day());toast(n(p).replaceAll('&amp;','&')+' completed #'+(i+1)+' today')}
+const todayKey=day();if(!db['pick'+todayKey])enqueue('pick'+todayKey,String(pick()));set('d'+p+'_'+i,todayKey);toast(n(p).replaceAll('&amp;','&')+' completed #'+(i+1)+' today')}
 
-function render(){
+function renderStatus(){
 $('nav').innerHTML=['Dashboard','Notes','Project'].map(t=>`<button class="${tab===t?'active':''}" onclick="tab='${t}';render()">${icon(t)}${t}</button>`).join('')
 $('account').innerHTML=`<button class="btn" onclick="syncBox()">${icon('sync')}${queue.length?(failed?'Retrying':'Saving…'):live?'Synced':'Offline'}</button><button title="Account and profile" aria-label="Account" onclick="syncBox()">${face(me)}${icon('down')}</button>`
 $('status').textContent=(queue.length?(failed?'Unsaved changes · retrying':'Saving…'):live?'Synced with Atlas':'Connection lost · retrying')+' · India time'
 
+}
+function render(){
+renderStatus()
 if(tab==='Project')return project()
 if(tab==='Notes')return notes()
-let i=pick(),both=ids.every(j=>done(0,j)&&done(1,j)),today=people.map(p=>ids.filter(j=>done(p,j)===day()))
-$('app').innerHTML=`<div class="spread heading"><div><h1>Spring Boot Full Course</h1><div class="flex muted flow"><a href="https://www.youtube.com/playlist?list=PLEYgx5hMdopw" target="_blank" rel="noopener"><svg viewBox="0 0 24 18" style="width:22px"><rect width="24" height="18" rx="5" fill="#f33"/><path fill="white" d="M10 5v8l6-4z"/></svg>Coder Army</a> · 46 videos · 56h 22m</div></div><div class="flex muted">${icon('calendar')}${date(day())}</div></div>
-<div class="grid"><div class="hero">${art}<div class="tag">${icon('target')}${both?'Course complete':'Today’s focus'}</div><h2>${both?'You both finished all 46 videos!':course[i][0]}</h2><div class="muted flex">${both?'Time to build together.':'Video '+(i+1)+' of 46 &nbsp; · &nbsp; '+icon('clock')+' '+course[i][1]}</div><div class="flex flow">${both?`<button class="btn" onclick="tab='Project';render()">Open project</button>`:`<a class="btn" href="${watch(i)}" target="_blank" rel="noopener">${icon('play')}Watch video</a><button class="btn ghost" onclick="mark(${me},${i})">${icon('check')}${done(me,i)?'Completed':'Mark done'}</button><button class="btn ghost" onclick="picker()" title="Change today’s video" aria-label="Change today’s video">${icon('edit')}</button>`}</div></div>
-<div class="card pair"><div class="spread"><h2>Pair progress</h2><button class="link" onclick="syncBox()">Edit names</button></div>
+const todayKey=day(),searching=document.activeElement===$('query')&&!!$('query'),cursor=searching?$('query').selectionStart:0
+let i=pick(),both=ids.every(j=>done(0,j)&&done(1,j)),today=people.map(p=>ids.filter(j=>done(p,j)===todayKey))
+$('app').innerHTML=`<div class="spread heading"><div><h1>Spring Boot Full Course</h1><div class="flex muted flow"><a href="https://www.youtube.com/playlist?list=PLEYgx5hMdopw" target="_blank" rel="noopener"><svg viewBox="0 0 24 18" style="width:22px"><rect width="24" height="18" rx="5" fill="#f33"/><path fill="white" d="M10 5v8l6-4z"/></svg>Coder Army</a> · 46 videos · 56h 22m</div></div><div class="flex muted">${icon('calendar')}${date(todayKey)}</div></div>
+<div class="grid"><div class="hero">${art}<div class="tag">${icon('target')}${both?'Course complete':'Today’s focus'}</div><h2>${both?'You both finished all 46 videos!':course[i][0]}</h2><div class="muted flex">${both?'Time to build together.':'Video '+(i+1)+' of 46 &nbsp; · &nbsp; '+icon('clock')+' '+course[i][1]}</div><div class="flex flow">${both?`<button class="btn" onclick="tab='Project';render()">Open project</button>`:`<a class="btn" href="${watch(i)}" target="_blank" rel="noopener">${icon('play')}Watch video</a><button class="btn ghost" onclick="mark(${me},${i})">${icon('check')}${done(me,i)?'Completed':'Mark done'}</button><button class="btn ghost" onclick="picker()" title="Change today’s video">Change video</button>`}</div></div>
+<div class="card pair"><div class="spread"><h2>Pair progress</h2><button class="link" onclick="syncBox()">Account</button></div>
 ${people.map(p=>`<div class="people"><div class="spread"><div class="flex wraptext">${face(p)}<strong>${n(p)}</strong>${me===p?'<small>(you)</small>':''}</div><span style="white-space:nowrap">${count(p)}/46 · <b>${Math.round(count(p)/46*100)}%</b></span></div><div class="meter"><div class="${p?'violet':''}" style="width:${count(p)/46*100}%"></div></div></div>`).join('')}
 <div class="today"><div class="spread"><b>Today</b><button class="link" onclick="shareDay()">Share update</button><button class="link" onclick="historyBox()">View history</button></div>${today.flat().length?today.map((a,p)=>a.length?`<p class="wraptext">${n(p)} finished ${a.map(j=>'#'+(j+1)).join(', ')}</p>`:'').join(''):'<small>No videos completed yet today.</small>'}</div></div></div>
 <div class="card list"><div class="tools spread"><h2 class="flex">Playlist <span class="count" id="total"></span></h2><div class="flex"><div class="search">${icon('search')}<input type="search" id="query" placeholder="Search videos" aria-label="Search videos" value="${esc(q)}" oninput="q=this.value;rows()"></div><select aria-label="Filter playlist" id="filters" onchange="filter=this.selectedIndex;rows()"><option>All videos</option><option>My unfinished</option><option>Both done</option><option>One done</option><option>Done today</option></select></div></div>
 <div class="row labels"><span>#</span><span>Video</span><span class="duration">Duration</span><span class="center first">${n(0)}</span><span class="center second">${n(1)}</span><span class="controls center">Actions</span></div><div id="rows"></div></div>`
-$('filters').selectedIndex=filter;rows()}
-function rows(){let active=pick(),result=ids.filter(i=>(i+1+' '+course[i][0]).toLowerCase().includes(q.trim().toLowerCase())&&[true,!done(me,i),done(0,i)&&done(1,i),!!done(0,i)!==!!done(1,i),people.some(p=>done(p,i)===day())][filter])
+$('filters').selectedIndex=filter;rows()
+if(searching){$('query').focus({preventScroll:true});$('query').setSelectionRange(cursor,cursor)}
+}
+function rows(){
+ const active=pick(),needle=q.trim().toLowerCase(),todayKey=day()
+ const result=ids.filter(i=>{
+ if(!(i+1+' '+course[i][0]).toLowerCase().includes(needle))return false
+ switch(filter){
+ case 1:return !done(me,i)
+ case 2:return done(0,i)&&done(1,i)
+ case 3:return !!done(0,i)!==!!done(1,i)
+ case 4:return people.some(p=>done(p,i)===todayKey)
+ default:return true
+ }
+ })
 $('total').textContent=result.length
-$('rows').innerHTML=result.map(i=>`<div class="row ${i===active?'selected':''}"><span class="muted">${String(i+1).padStart(2,'0')}</span><a class="lesson" href="${watch(i)}" target="_blank" rel="noopener"><span class="thumb t${i%5}">${icon(['leaf','code','box','nodes','db'][i%5])}</span>${course[i][0]}</a><span class="duration muted">${course[i][1]}</span>${people.map(p=>`<button aria-label="${n(p)}, video ${i+1}" aria-pressed="${!!done(p,i)}" title="${n(p)} · ${done(p,i)||'Mark done'}" class="check ${p?'second p2':'first'} ${done(p,i)?'done':''}" ${me===p?`onclick="mark(${p},${i})"`:'disabled style="cursor:default"'}>${done(p,i)?icon('check'):''}</button>`).join('')}<div class="flex controls" data-time="${course[i][1]}"><button class="icon ${active===i?'on':''}" title="Set as today’s focus" aria-label="Pick video ${i+1}" onclick="choose(${i})">${icon('pin')}</button><button class="icon ${people.some(p=>get('n'+p+'_'+i))?'on':''}" title="Video notes" aria-label="Notes on video ${i+1}" onclick="noteBox(${i})">${icon('Notes')}</button></div></div>`).join('')||'<div class="empty">No videos match this search or filter.</div>'}
+$('rows').innerHTML=result.map(i=>`<div class="row ${i===active?'selected':''}"><span class="muted">${String(i+1).padStart(2,'0')}</span><a class="lesson" href="${watch(i)}" target="_blank" rel="noopener"><span class="thumb t${i%5}">${icon(['leaf','code','box','nodes','db'][i%5])}</span>${course[i][0]}</a><span class="duration muted">${course[i][1]}</span>${people.map(p=>`<button aria-label="${n(p)}, video ${i+1}" aria-pressed="${!!done(p,i)}" title="${n(p)} · ${done(p,i)||'Mark done'}" class="check ${p?'second p2':'first'} ${done(p,i)?'done':''}" ${me===p?`onclick="mark(${p},${i})"`:'disabled style="cursor:default"'}>${done(p,i)?icon('check'):''}</button>`).join('')}<div class="flex controls" data-time="${course[i][1]}"><button class="icon ${active===i?'on':''}" title="Set as today’s focus" aria-label="Set video ${i+1} as today’s focus" onclick="choose(${i})">${icon('pin')}</button><button class="icon ${people.some(p=>get('n'+p+'_'+i))?'on':''}" title="Video notes" aria-label="Notes on video ${i+1}" onclick="noteBox(${i})">${icon('Notes')}</button></div></div>`).join('')||'<div class="empty">No videos match this search or filter.</div>'}
 function historyBox(){let days=[...new Set(people.flatMap(p=>ids.map(i=>done(p,i))).filter(Boolean).concat(day()))].sort().reverse();show('Study history',days.map(d=>`<div class="stack"><h3>${date(d)}</h3>${people.map(p=>`<div><b>${n(p)}</b>${ids.filter(i=>done(p,i)===d).map(i=>`<p class="muted">#${i+1} · ${course[i][0]}</p>`).join('')||'<p class="muted">No completions</p>'}</div>`).join('')}</div>`).join(''))}
 function promptFor(i){return ['Explain the idea to your partner without looking at the video.','What would you change in the example? Predict what would happen.','Write a tiny test that shows the concept working.','Where could you use this in your final project?'][i%4]}
-function noteBox(i){show('#'+(i+1)+' · '+course[i][0],`<p>${promptFor(i)}</p><label>${n(me)}’s notes<textarea id="note" rows="5" maxlength="1500" placeholder="Key idea, code example or open question…">${esc(get('n'+me+'_'+i))}</textarea></label><button class="btn primary" onclick="set('n${me}_${i}',$('note').value.trim());closeBox()">Save notes</button><h3>${n(1-me)}’s notes</h3><p class="note">${esc(get('n'+(1-me)+'_'+i)||'No notes yet.')}</p>`)}
+function saveDraft(key,value,version){
+ if((db[key]?.[0]||0)!==version){
+ show('This item changed',`<p>Another edit arrived while you were typing. Your draft is below. Copy it and reopen the latest version to merge the changes.</p><textarea rows="5" readonly>${esc(value)}</textarea>`)
+ return
+ }
+ set(key,value);closeBox()
+}
+function noteBox(i){const version=db['n'+me+'_'+i]?.[0]||0;show('#'+(i+1)+' · '+course[i][0],`<p>${promptFor(i)}</p><label>${n(me)}’s notes<textarea id="note" rows="5" maxlength="1500" placeholder="Key idea, code example or open question…">${esc(get('n'+me+'_'+i))}</textarea></label><button class="btn primary" onclick="saveDraft('n${me}_${i}',$('note').value.trim(),${version})">Save notes</button><h3>${n(1-me)}’s notes</h3><p class="note">${esc(get('n'+(1-me)+'_'+i)||'No notes yet.')}</p>`)}
 function notes(){let a=ids.filter(i=>people.some(p=>get('n'+p+'_'+i)));$('app').innerHTML=`<div class="heading spread"><h1>Shared notes</h1><button class="btn primary" onclick="noteBox(${pick()})">Today’s video</button></div><div class="stack">${a.map(i=>`<div class="card stack"><div class="spread"><h3>#${i+1} · ${course[i][0]}</h3><button class="link" onclick="noteBox(${i})">Edit</button></div>${people.map(p=>`<div><b>${n(p)}</b><p class="note">${esc(get('n'+p+'_'+i)||'—')}</p></div>`).join('')}</div>`).join('')||'<div class="card empty">Open a notebook icon in the playlist to add a takeaway or question.</div>'}</div>`}
 const initial=['Agree on a problem and sketch three user stories','Create a Spring Boot repository and define API routes','Model the data with JPA and MySQL','Build CRUD endpoints with validation and error handling','Add authentication and test access rules','Write integration tests and demo the project together']
 function project(){let tasks=[...initial.map((_,i)=>'task'+i),...Object.keys(db).filter(k=>k.startsWith('task')&&Number(k.slice(4))>=initial.length).sort()]
 $('app').innerHTML=`<div class="heading"><h1>Final project</h1><p class="muted">Turn a shared idea into a working Spring Boot application.</p></div><div class="stack"><div class="card stack"><div class="spread"><h2>Project checklist</h2><button class="btn primary" onclick="editTask()">+ Add task</button></div>${tasks.map(k=>{let s=get(k,'0b'+initial[+k.slice(4)]);if(!s)return '';return `<div class="spread"><div class="flex wraptext"><button class="check ${s[0]==='1'?'done':''}" style="flex:none" aria-label="Toggle task" onclick="toggleTask('${k}')">${s[0]==='1'?icon('check'):''}</button><span class="${s[0]==='1'?'strike':''}">${esc(s.slice(2))}</span></div><button class="link wraptext" onclick="editTask('${k}')">${s[1]==='b'?'Both':n(+s[1])}${icon('edit')}</button></div>`}).join('')}</div></div>`}
 function toggleTask(k){const s=get(k,'0b'+initial[+k.slice(4)]);set(k,(s[0]==='1'?'0':'1')+s.slice(1))}
-function editTask(k){let s=k?get(k,'0b'+initial[+k.slice(4)]):'0b';show(k?'Edit task':'New task',`<label>Task<input id="task" maxlength="200" value="${esc(s.slice(2))}"></label><label>Assigned to<select id="owner"><option value="b">Both</option><option value="0">${n(0)}</option><option value="1">${n(1)}</option></select></label><div class="spread"><button id="saveTask" class="btn primary">Save task</button>${k?`<button onclick="set('${k}','');closeBox()">Remove</button>`:''}</div>`);$('owner').value=s[1];$('saveTask').onclick=()=>{if($('task').value.trim()){set(k||'task'+Date.now(),s[0]+$('owner').value+$('task').value.trim());closeBox()}}}
+function editTask(k){const version=db[k]?.[0]||0;let s=k?get(k,'0b'+initial[+k.slice(4)]):'0b';show(k?'Edit task':'New task',`<label>Task<input id="task" maxlength="200" value="${esc(s.slice(2))}"></label><label>Assigned to<select id="owner"><option value="b">Both</option><option value="0">${n(0)}</option><option value="1">${n(1)}</option></select></label><div class="spread"><button id="saveTask" class="btn primary">Save task</button>${k?`<button onclick="saveDraft('${k}','',${version})">Remove</button>`:''}</div>`);$('owner').value=s[1];$('saveTask').onclick=()=>{if($('task').value.trim()){saveDraft(k||'task'+Date.now(),s[0]+$('owner').value+$('task').value.trim(),version)}}}
 
 function shareDay(){
 const report=['Spring Boot · '+date(day()),...people.map(p=>{const a=ids.filter(i=>done(p,i)===day());return ['Gourav','Sourav'][p]+' ('+count(p)+'/46)'+(a.length?' finished '+a.map(i=>'#'+(i+1)+' '+course[i][0]).join(', '):' — no videos today')}),'Focus · '+course[pick()][0],watch(pick())].join('\n')
