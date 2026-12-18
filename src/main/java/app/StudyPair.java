@@ -3,12 +3,10 @@ package app;
 import com.mongodb.MongoException;
 import com.mongodb.MongoWriteException;
 import com.mongodb.client.MongoCollection;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
 import org.bson.Document;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -25,28 +23,16 @@ public class StudyPair {
     }
 
     private final MongoCollection<Document> entries;
-    private final String[] tokens;
+    private final Accounts accounts;
 
-    public StudyPair(MongoTemplate mongo, @Value("${GOURAV_KEY}") String gourav,
-                     @Value("${SOURAV_KEY}") String sourav) {
-        if (gourav.equals(sourav) || !gourav.matches("[a-zA-Z0-9_-]{20,128}") ||
-            !sourav.matches("[a-zA-Z0-9_-]{20,128}"))
-            throw new IllegalArgumentException("Set two different StudyPair keys (20-128 URL-safe characters).");
-        tokens = new String[]{"Bearer " + gourav, "Bearer " + sourav};
+    public StudyPair(MongoTemplate mongo, Accounts accounts) {
         entries = mongo.getCollection("study_entries");
-    }
-
-    private int user(String auth) {
-        for (int i = 0; i < tokens.length; i++) {
-            if (MessageDigest.isEqual(tokens[i].getBytes(StandardCharsets.UTF_8),
-                                      auth.getBytes(StandardCharsets.UTF_8))) return i;
-        }
-        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        this.accounts = accounts;
     }
 
     @GetMapping("/api/study")
-    public Map<String,Object> read(@RequestHeader(value="Authorization", defaultValue="") String auth) {
-        int me = user(auth);
+    public Map<String,Object> read(HttpServletRequest request) {
+        int me = accounts.user(request);
         var db = new TreeMap<String,Object>();
         for (Document entry : entries.find())
             db.put(entry.getString("_id"), List.of(entry.get("revision"),entry.getString("value")));
@@ -71,9 +57,12 @@ public class StudyPair {
     }
 
     @PutMapping("/api/study")
-    public Map<String,Long> write(@RequestHeader(value="Authorization",defaultValue="") String auth,
+    public Map<String,Long> write(HttpServletRequest request,
                                   @RequestBody Edit e) {
-        validate(e,user(auth));
+        int me = accounts.user(request);
+        if (!Integer.toString(me).equals(request.getHeader("X-StudyPair")))
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        validate(e,me);
         long version = e.revision()+1;
         var doc = new Document("_id",e.key()).append("value",e.value()).append("revision",version);
         // A stale browser cannot silently overwrite a newer change to the same item.

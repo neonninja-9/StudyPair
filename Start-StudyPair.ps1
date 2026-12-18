@@ -17,8 +17,9 @@ try {
     if (!$user -or !$pass) {throw 'Both Atlas fields are required.'}
     $env:MONGODB_URI = 'mongodb+srv://' + [Uri]::EscapeDataString($user) + ':' + [Uri]::EscapeDataString($pass) + '@' + $cluster + '/studypair?authSource=admin&retryWrites=true&w=majority&serverSelectionTimeoutMS=8000'
     $pass = $null
-    $env:GOURAV_KEY = Read-StudyPairSecret 'Gourav app key (20-128 letters, digits, hyphens or underscores)'
-    $env:SOURAV_KEY = Read-StudyPairSecret 'Sourav app key (different from Gourav)'
+    $env:GOURAV_PASSWORD = Read-StudyPairSecret 'Gourav first password (12-128 characters, blank if already set)'
+    $env:SOURAV_PASSWORD = Read-StudyPairSecret 'Sourav first password (different, blank if already set)'
+    $env:STUDYPAIR_SECURE_COOKIE = 'false'
     $env:BIND_ADDRESS = '127.0.0.1'
     $env:PORT = '8080'
     Write-Host 'Open http://localhost:8080 once Spring Boot starts. Stop with Ctrl+C.'
@@ -26,8 +27,9 @@ try {
 } finally {
     $pass = $null
     $env:MONGODB_URI = $null
-    $env:GOURAV_KEY = $null
-    $env:SOURAV_KEY = $null
+    $env:GOURAV_PASSWORD = $null
+    $env:SOURAV_PASSWORD = $null
+    $env:STUDYPAIR_SECURE_COOKIE = $null
     $env:BIND_ADDRESS = $null
     $env:PORT = $null
 }
