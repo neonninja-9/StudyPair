@@ -1,14 +1,96 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyPair • Spring Boot</title>
+<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyPair • Spring Boot</title>
+<script>
+try {
+ if(localStorage.getItem('studypair.theme')==='light')document.documentElement.dataset.theme='light'
+} catch {}
+</script>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#192e2b;background:#f5f7f6;font:16px/1.5 "Segoe UI",system-ui,sans-serif}button,a,input,textarea,select{font:inherit;color:inherit}button,a{cursor:pointer;text-decoration:none}button{border:0;background:none;padding:0}button,a,.row,.brand,nav,header,section,.face,.actions,.flex,.tag{display:flex;align-items:center;gap:9px}button,a{font-size:14px;font-weight:600;justify-content:center}button:hover,a:hover{color:#098859}button:focus-visible,a:focus-visible{outline:3px solid #e69e2c}svg{flex:none;width:18px;height:18px;vertical-align:middle}header{height:74px;background:white;border-bottom:1px solid #e2e9e5}main,.wrap{width:min(1152px,92%);margin:auto}.wrap,.spread{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-size:23px;letter-spacing:-1px;font-weight:750}.brand svg{width:37px;height:37px}nav{height:74px;gap:30px}nav button{height:100%;color:#67746f;font-size:15px;position:relative}nav .active{color:#087753}nav .active:after{content:"";position:absolute;bottom:0;background:#159969;height:3px;width:100%}.btn,input,select,textarea{border:1px solid #dce4e0;border-radius:9px;background:white;padding:9px 14px;font-size:14px;min-height:40px}.btn:hover{background:#f1faf6;color:#126d50;border-color:#9bcdbb}.primary{background:#117657;color:white;border-color:transparent}.primary:hover{background:#09563f;color:white}.face{background:#d6f3e7;border-radius:50%;width:36px;height:36px;justify-content:center;color:#12604c;font-weight:700;flex:none}.purple{background:#ece6ff;color:#684ba1}.actions{gap:18px}.muted,small{color:#65756f;font-size:14px}h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3.4vw,36px);letter-spacing:-1.4px;line-height:1.25;margin-bottom:8px}h2{font-size:21px;letter-spacing:-.6px}h3{font-size:17px}.heading{margin:34px 0 24px}.grid{display:grid;grid-template-columns:1.75fr 1fr;gap:22px}.card,.hero{background:white;border:1px solid #dfe7e3;border-radius:18px;box-shadow:0 2px 4px #173c2804}.card{padding:24px}.hero{position:relative;isolation:isolate;overflow:hidden;color:white;background:#0c433a;padding:28px 30px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px;border:none}.scene{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.tag{font-weight:650;font-size:14px;color:#c2f8d6}.hero h2{max-width:69%;font-size:clamp(24px,2.3vw,30px);line-height:1.15;letter-spacing:-.9px}.hero .muted{color:#d5ebe2}.hero .btn{background:#b3f28a;border:none;color:#153d30;min-height:43px}.hero .btn:hover{background:#ceffb1}.hero .ghost{background:#123f38b0;border:1px solid #ffffff55;color:white}.hero .ghost:hover{background:#326353}.people{margin:18px 0}.meter{height:8px;background:#eef2f0;border-radius:10px;overflow:hidden;margin-top:9px}.meter div{height:100%;background:#18a77b;border-radius:10px}.meter .violet{background:#9374db}.pair{font-size:14px}.pair .face{height:30px;width:30px}.pair strong{font-size:15px}.pair .today{border-top:1px solid #e5ebe8;padding-top:14px}.link{color:#0a7856}.list{margin-top:25px;overflow:hidden;padding:0}.tools{padding:21px 24px;flex-wrap:wrap}.count{border-radius:7px;background:#edf2ef;color:#53645e;font-size:13px;padding:2px 8px;font-weight:600}.search{position:relative}.search svg{position:absolute;left:12px;top:12px;color:#7b8883}.search input{width:215px;padding-left:38px}select{appearance:none;padding-right:34px;background:white url("data:image/svg+xml,%3Csvg width='16' height='16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23445750' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center}.row{display:grid;grid-template-columns:32px 1fr 100px 96px 96px 76px;gap:14px;padding:15px 24px;border-top:1px solid #e8edea;font-size:14px}.labels{background:#f8faf9;color:#65736e;font-weight:600;font-size:13px;padding-block:11px}.center{text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lesson{justify-content:flex-start;text-align:left;font-size:16px;gap:14px}.thumb{width:75px;height:44px;background:#dcf4df;color:#287854;border-radius:7px;display:grid;place-items:center;flex:none}.thumb svg{width:26px;height:26px}.t1{background:#dbedf9;color:#316798}.t2{background:#fcead8;color:#ad6325}.t3{background:#ede6fc;color:#724fc1}.t4{background:#d4f1ee;color:#227c78}.check{margin:auto;width:23px;height:23px;border-radius:50%;border:1.7px solid #c7d3cd;background:white}.check:hover{border-color:#139062}.check.done{background:#11996a;color:white;border:none}.check.done.p2{background:#8863cf}.selected{background:#f3fbf6}.icon{height:34px;width:34px;color:#6b7c76;border-radius:8px}.icon:hover,.on{background:#dcf4e7;color:#097653}.empty{padding:35px;text-align:center;color:#617770}footer{margin:28px 0 40px;flex-wrap:wrap}dialog{width:min(490px,94%);padding:25px;border:none;border-radius:18px;color:inherit}dialog::backdrop{background:#0c261e70}dialog>*+*,.stack>*+*{margin-top:16px}input,textarea{min-width:0}textarea,dialog input,dialog select{width:100%;font-size:16px}textarea{resize:vertical}label{display:block;font-size:14px;font-weight:600}label input,label select{margin-top:5px;font-weight:400}.note{white-space:pre-wrap;overflow-wrap:anywhere}.stack{margin-top:20px}.stack .card{max-width:850px;margin-inline:auto}.wraptext{overflow-wrap:anywhere;min-width:0}#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#143c30;color:white;padding:12px 20px;border-radius:10px;z-index:10;box-shadow:0 4px 14px #0002}.strike{text-decoration:line-through;color:#71827c}.pill{color:#0e6b4d;background:#def5e9;border-radius:6px;font-size:13px;font-weight:600;padding:3px 8px}.flow{flex-wrap:wrap}
 @media(max-width:950px){.grid{grid-template-columns:1.45fr 1fr}.hero{padding:22px}.hero h2{max-width:90%}.row{grid-template-columns:24px 1fr 80px 68px 68px 72px;gap:8px;padding-inline:15px}.thumb{width:54px}.actions{gap:9px}nav{gap:16px}}
 @media(max-width:760px){.wrap{flex-wrap:wrap;gap:0;padding-top:10px}header{height:auto}nav{order:3;width:100%;height:50px;justify-content:space-between;gap:6px}nav button{font-size:14px;gap:5px}.grid{grid-template-columns:1fr;gap:15px}.heading{margin:24px 0 18px}.heading>.muted{display:none}.brand{font-size:20px}.actions .btn{padding:7px 10px}.hero{gap:14px}.hero .btn{padding:8px 11px}.card{padding:17px}.list{padding:0}.tools{padding:15px}.tools>.flex{width:100%}.search{flex:1;min-width:0}.search input{width:100%}.row{grid-template-columns:22px 1fr 52px 52px;padding:12px;gap:6px}.row>.duration{display:none}.row .lesson{font-size:14px}.thumb{display:none}.row>.controls{grid-column:2;grid-row:2}.row>.center,.row>.check{grid-row:1/3}.row>.first{grid-column:3}.row>.second{grid-column:4}.labels .controls{display:none}.row>.controls:before{content:attr(data-time);color:#60746c;font-size:13px}.icon{height:28px;width:29px}.labels{font-size:12px}.row>.check{width:26px;height:26px}.pair .people{margin:13px 0}.list{margin-top:16px}.scene{opacity:.75}.hero h2{text-shadow:0 1px 5px #103e36}.actions button{font-size:13px}.actions svg{width:16px}.muted{font-size:13px}footer{justify-content:center!important}}
 .signin{margin:clamp(24px,7vh,80px) auto;max-width:460px;overflow:hidden;padding:0}.signin .hero{border-radius:0;min-height:145px;gap:8px}.signin .hero h1{font-size:30px}.signin .stack{padding:0 26px 26px}.signin select,.signin input:not([type=checkbox]),.signin .primary{width:100%;font-size:16px;min-height:46px}.signin .remember{font-weight:400;display:flex;align-items:center;gap:9px;cursor:pointer}.remember input{margin:0;min-height:0;height:18px;width:18px;accent-color:#117657}.error{color:#a43129;font-size:14px}.error:empty{display:none}.passwordWrap{position:relative}.passwordWrap input{padding-right:70px}.passwordWrap button{position:absolute;top:5px;bottom:0;right:14px;color:#12604c}button:disabled{opacity:.7}
+
+/* Appearance is a device preference, independent of account state. */
+#themeSwitch{width:38px;height:38px;border-radius:50%;border:1px solid #cadbd4;color:#12604c}
+#themeSwitch:hover{background:#e1f4ec}
+#themeSwitch svg{width:19px;height:19px}
+nav:empty,#account:empty,.night,[data-theme=dark] .moon{display:none}
+nav:empty~.actions{margin-left:auto}
+[data-theme=dark] .night{display:block}
+[data-theme=dark]{
+ color-scheme:dark;
+ --canvas:#0c1418;--panel:#142126;--raised:#1b2d32;--rule:#2b4147;
+ --ink:#edf6f3;--secondary:#aec2c4;--mint:#74e4b2;
+ background:var(--canvas);color:var(--ink)
+}
+[data-theme=dark] body{background:var(--canvas);color:var(--ink)}
+[data-theme=dark] :is(header,.card,dialog){background:var(--panel);border-color:var(--rule);color:var(--ink)}
+[data-theme=dark] dialog{box-shadow:0 15px 70px #0009;border:1px solid #385057}
+[data-theme=dark] dialog::backdrop{background:#01080dc4}
+[data-theme=dark] :is(.muted,small,nav button,.icon,.empty,.strike,.search svg),
+[data-theme=dark] .row>.controls:before{color:var(--secondary)}
+[data-theme=dark] :is(nav .active,.link,.passwordWrap button,a:hover,button:hover,#themeSwitch){color:var(--mint)}
+[data-theme=dark] :is(nav .active:after,.meter div){background:#4ed79c}
+[data-theme=dark] :is(.btn,input,select,textarea,#themeSwitch){background-color:#101b20;border-color:#415d65}
+[data-theme=dark] input::placeholder,[data-theme=dark] textarea::placeholder{color:#98aeb3}
+[data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg width='16' height='16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23b6ccce' stroke-width='1.6'/%3E%3C/svg%3E")}
+[data-theme=dark] :is(.btn:hover,#themeSwitch:hover,.icon:hover,.on,.pill,.face){background:#1d4239;color:var(--mint);border-color:#4b907a}
+[data-theme=dark] .primary{background:var(--mint);color:#092e24;border-color:transparent}
+[data-theme=dark] .primary:hover{background:#a2f5ce;color:#092e24}
+[data-theme=dark] .purple{background:#393154;color:#d7c0ff}
+[data-theme=dark] :is(.meter,.count,.labels){background:var(--raised);color:var(--secondary)}
+[data-theme=dark] .meter .violet{background:#b499fc}
+[data-theme=dark] :is(.row,.pair .today){border-color:var(--rule)}
+[data-theme=dark] .row.selected{background:#17352f}
+[data-theme=dark] .row:not(.labels):hover{background-color:#1c3438}
+[data-theme=dark] .thumb{background:#204337;color:#92e9b6}
+[data-theme=dark] .t1{background:#20394e;color:#98d1ff}
+[data-theme=dark] .t2{background:#493527;color:#ffc594}
+[data-theme=dark] .t3{background:#393154;color:#cbb8ff}
+[data-theme=dark] .t4{background:#1b4146;color:#8be4dc}
+[data-theme=dark] .check{background:#101c21;border-color:#729197}
+[data-theme=dark] .check:enabled:hover{border-color:var(--mint)}
+[data-theme=dark] .check.done{background:#62d7a2;color:#0e3026}
+[data-theme=dark] .check.done.p2{background:#bba0fb;color:#23183d}
+[data-theme=dark] .check:disabled{opacity:1}
+[data-theme=dark] .error{color:#ffaba5}
+[data-theme=dark] .remember input{accent-color:var(--mint)}
+[data-theme=dark] #toast{background:#c4f4de;color:#102a21}
+[data-theme=dark] .hero{background:#102d34}
+[data-theme=dark] .hero .btn{background:#b3f28a;color:#153d30}
+[data-theme=dark] .hero .ghost{background:#0c222dcc;color:#f5fffc;border-color:#83aaa7}
+[data-theme=dark] .hero .btn:hover{background:#dcffba;color:#153d30}
+[data-theme=dark] .hero .muted{color:#d5ebe2}
+[data-theme=dark] #sky stop:first-child,[data-theme=dark] #fade stop{stop-color:#102d34}
+[data-theme=dark] #sky stop:last-child{stop-color:#314d72}
+[data-theme=dark] .scene circle{fill:#def5ff}
+[data-theme=dark] .scene [fill="#87c4a1"]{fill:#5a7798}
+[data-theme=dark] .scene [fill="#479b80"]{fill:#365e78}
+[data-theme=dark] .scene [fill="#166b5a"]{fill:#224857}
+[data-theme=dark] .scene [fill="#8ec675"]{fill:#397565}
+[data-theme=dark] .scene [fill="#ffe697"]{fill:#a9dfc5}
+[data-theme=dark] .scene [fill="#185a47"]{fill:#16434a}
+[data-theme=dark] .scene :is([fill="#0b433c"],[fill="#093e37"]){fill:#0c2731}
+[data-theme=dark] .scene [fill="#cce9bb"]{fill:#93b3cf;opacity:.28}
+@media(max-width:760px){nav:empty~.actions{margin-bottom:9px}.wrap:has(nav:empty) .brand{margin-bottom:9px}}
+@media(max-width:410px){.actions{gap:6px}.actions .btn{padding:6px}.actions #account button:last-child svg{display:none}.brand{gap:5px;font-size:18px}.brand svg{width:30px;height:30px}#themeSwitch{width:33px;height:33px}}
 </style></head><body>
-<header><div class="wrap"><div class="brand"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#0e7756"/><path fill="#ceffa5" d="M9 24Q6 10 31 8Q33 29 15 29L27 14Q16 21 10 33L7 31L12 24Z"/></svg>StudyPair</div><nav id="nav"></nav><div class="actions" id="account"></div></div></header>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#0e7756"/><path fill="#ceffa5" d="M9 24Q6 10 31 8Q33 29 15 29L27 14Q16 21 10 33L7 31L12 24Z"/></svg>StudyPair</div><nav id="nav"></nav><div class="actions"><button id="themeSwitch" type="button" aria-label="Dark mode" aria-pressed="true" title="Switch to light mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><g class="night"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z"/></svg></button><div class="actions" id="account"></div></div></div></header>
 <main><div id="app"></div><footer class="spread muted"><a href="https://github.com/adityatandon15/Spring-Framework-Full-Course" target="_blank" rel="noopener">Course code &amp; notes ↗</a><span id="status"></span><a href="https://playlistduration.com/playlist/PLEYgx5hMdopw" target="_blank" rel="noopener">Playlist details ↗</a></footer></main>
 <dialog id="modal"></dialog><div hidden id="toast" role="status"></div>
 <script>
+const themeSwitch=document.getElementById('themeSwitch')
+function setAppearance(theme){
+ document.documentElement.dataset.theme=theme
+ themeSwitch.setAttribute('aria-pressed',String(theme==='dark'))
+ themeSwitch.title=theme==='dark'?'Switch to light mode':'Switch to dark mode'
+}
+setAppearance(document.documentElement.dataset.theme)
+themeSwitch.onclick=()=>{
+ const next=document.documentElement.dataset.theme==='dark'?'light':'dark'
+ setAppearance(next)
+ try{localStorage.setItem('studypair.theme',next)}catch{}
+}
 const course=[["Spring Boot & Spring Framework","43:41","Q04sTEwC7Kg"],["Build your first REST API","31:12","PVreyET_Q6I"],["Apache Maven and the POM lifecycle","1:28:24","N2EXGMJVwUU"],["Dependency injection and IoC","39:37","dT10m_5POfs"],["Spring containers, beans and autowiring","1:34:46","Az9tIgCdaRU"],["Circular dependencies and bean scopes","1:22:42","ass8cR52Cf8"],["The bean lifecycle","1:27:43","WXg3uyZPqYI"],["Configuring beans with XML","1:11:54","HqBh9hV7rik"],["Spring Boot auto-configuration","1:00:15","a06KMY209AA"],["Application properties, @Value and runners","36:37","4naCY3vCSfk"],["Designing a CRUD API","1:37:24","6kCCIdLLGRs"],["MySQL persistence with JPA","59:35","uRr8_0x_HYw"],["Soft deletes and custom queries","46:37","1lUBVZkDANg"],["Servlets, Tomcat and WAR files","1:46:56","TSHrq65q5dw"],["Request routing in Spring MVC","1:15:52","M7_XxF6Zczw"],["DTOs and input validation","1:04:32","vXA78rtCeTY"],["Handling API exceptions","1:27:27","1au7XK_b1sI"],["YAML and environment profiles","51:53","K3H-rqhndEM"],["Request filters and logging","1:06:20","ma-macdL9DI"],["Modifying headers and bodies with filters","1:13:19","fXcDynZ8C-g"],["MVC interceptors","1:12:57","XE4xsgbArCQ"],["Aspect-oriented programming and proxies","50:05","s4B-WbUWEFs"],["Choosing AOP advice","1:28:23","hMsALeV_uG0"],["Pointcuts and proxy types","1:19:35","Kf2V2QYikVY"],["Custom annotations for aspects","43:29","TT-b9ob-lN8"],["Java database access with JDBC","1:32:39","IbCHISQOMUA"],["JdbcTemplate and connection pooling","1:05:48","OPjnbYbcb2E"],["Mapping entities with Hibernate","1:12:40","XVQ27D8IIWU"],["Persistence contexts and caching","1:13:38","0Ko1Ux1otqE"],["Mapping relationships in JPA","1:24:03","cMwR23y85qk"],["Cascades, lazy loading and N+1 queries","58:22","mB4NMgaZE8U"],["Repositories, JPQL and pagination","1:47:37","xugZno16FgQ"],["Transactions and rollbacks","49:24","mpxdC8fKy1Y"],["Propagation and isolation","1:00:44","E_Sb48BFoF0"],["Authentication and authorization","1:19:52","KVJuG95JSpM"],["Database login and password storage","1:26:23","iF8KMT51QtY"],["Tracing the authentication flow","1:32:51","0LLpt3OZ03g"],["Stateless login with JWT","1:22:21","pUWp1EuVnGs"],["OAuth 2.0 and Google sign-in","1:27:08","t9kRN4wMVk0"],["Testing with JUnit, Mockito and MockMvc","1:22:11","8MAjlB7g6uI"],["API gateway project · Architecture","1:34:24","-Wv5uCu2PIg"],["GateKeeper · Part 2","1:09:01","ZxCcYHL96x8"],["GateKeeper · Part 3","1:30:28","WraoofgLtBE"],["GateKeeper · Part 4","1:18:27","L9sz88b8kdM"],["GateKeeper · Part 5","1:13:58","Z_jSzbJ78FA"],["GateKeeper · Part 6","1:38:20","lRZghh2Ss5w"]];
 const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const paths={Dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Notes:'M5 3h14v18H5zM3 8h4M3 16h4M10 8h6M10 12h6M10 16h4',Project:'M3 6h7l2 2h9v12H3zM3 11h18',sync:'M4 10a8 8 0 0 1 14-4l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 4l-2-3m0 6v-6h6',down:'M6 9l6 6 6-6',pin:'M7 3h10l-1 9 4 4H4l4-4zM12 16v6',clock:'M12 2a10 10 0 1 0 .01 0M12 6v6l4 2',check:'M5 12l4 4L19 6',close:'M6 6l12 12M6 18L18 6',search:'M10 3a7 7 0 1 0 .01 0M15 15l6 6',play:'M6 4l13 8-13 8z',calendar:'M3 5h18v16H3zM7 3v5M17 3v5M3 11h18',target:'M12 2a10 10 0 1 0 .01 0M12 7a5 5 0 1 0 .01 0M12 12h.1',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',leaf:'M4 17Q1 5 21 3Q21 23 7 19M3 22L16 9',code:'M8 7L3 12l5 5M16 7l5 5-5 5M14 4l-4 16',box:'M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 5l10 5',nodes:'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM12 8v4M5 16v-4h14v4',db:'M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0'}
