@@ -172,7 +172,11 @@ function changePassword(){
  }
 }
 async function api(edit){
- const r=await fetch('/api/study',{method:edit?'PUT':'GET',cache:'no-store',headers:{'X-StudyPair':String(me),'Content-Type':'application/json'},body:edit?JSON.stringify(edit):undefined,signal:AbortSignal.timeout(15000)})
+ const video=edit?.key.match(/^d[01]_(\d+)$/)?.[1]
+ const url=video===undefined?'/api/study':'/api/study/videos/'+video
+ const body=video===undefined?(edit?{key:edit.key,value:edit.value,revision:edit.revision}:undefined):{completed:!!edit.value,revision:edit.revision,focus:edit.focus}
+ const method=video!==undefined?'POST':edit?'PUT':'GET'
+ const r=await fetch(url,{method,cache:'no-store',headers:{'X-StudyPair':String(me),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)})
  if(!r.ok)throw Error(String(r.status))
  return r.json()
 }
@@ -194,28 +198,48 @@ async function refresh(){
  else login('Could not load progress. Check your connection and try again.')
  }finally{refreshing=false}
 }
-function enqueue(key,value){
+function set(key,value,focus){
  sequence++
- const revision=db[key]?.[0]||0
+ const previous=db[key],revision=previous?.[0]||0
  db[key]=[revision+1,value]
- queue.push({key,value,revision})
-}
-function set(key,value){
- enqueue(key,value);render();flush()
+ queue.push({key,value,revision,focus,previous})
+ render();flush()
 }
 async function flush(){
  if(busy||!signedIn)return
  busy=true
  while(queue.length){
- try{await api(queue[0]);queue.shift();live=true;failed=false}
+ try{
+ const current=queue[0],result=await api(current)
+ queue.shift();live=true;failed=false
+ if(current.key.startsWith('d')){
+ const next=queue.find(item=>item.key===current.key)
+ if(next){
+ next.revision=result.revision
+ next.previous=[result.revision,result.value]
+ }else{
+ const changed=db[current.key]?.[1]!==result.value
+ db[current.key]=[result.revision,result.value]
+ if(changed)render()
+ const number=Number(current.key.slice(3))+1
+ toast(result.value?'Video #'+number+' marked done.':'Video #'+number+' marked unfinished.')
+ }
+ }
+ }
  catch(e){
  if(e.message==='401'){busy=false;login('Sign in again to save your pending changes.');return}
- if(['409','403','400'].includes(e.message)){
- let rejected=queue.shift()
+ if(['409','403','400','404','405','422'].includes(e.message)){
+ const rejected=queue.shift()
  queue=queue.filter(x=>x.key!==rejected.key)
- live=false
+ if(rejected.previous)db[rejected.key]=rejected.previous
+ else delete db[rejected.key]
+ live=false;failed=false;render()
  if(rejected.key.startsWith('n')||rejected.key.startsWith('task'))show('Edit could not be saved','<p>Copy your draft and reopen the latest version.</p><textarea readonly>'+esc(rejected.key.startsWith('task')?rejected.value.slice(2):rejected.value)+'</textarea>')
- else toast('Edit rejected. Refreshing the latest progress.')
+ else {
+ const item=rejected.key.startsWith('d')?'Video #'+(Number(rejected.key.slice(3))+1):'Today’s focus'
+ const reason=({'409':'changed elsewhere. Check the latest status and try again.','403':'could not be changed by this profile.','400':'has invalid data. Reload and try again.','404':'needs the latest server update.','405':'needs the latest server update.','422':'has invalid data.'})[e.message]
+ toast(item+' '+reason+' ('+e.message+')')
+ }
  continue
  }
  failed=true;live=false;break
@@ -238,11 +262,12 @@ function toast(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden
 function show(title,content){$('modal').innerHTML=`<div class="spread"><h2>${title}</h2><button aria-label="Close" onclick="closeBox()">${icon('close')}</button></div>`+content;$('modal').showModal()}
 function closeBox(){$('modal').close()}
 const watch=i=>'https://www.youtube.com/watch?v='+course[i][2]+'&list=PLEYgx5hMdopw'
-const pick=()=>Number(get('pick'+day(),ids.find(i=>!done(0,i)||!done(1,i))??45))
+const pick=()=>Number(get('pick'+day(),queue.find(e=>e.focus!=null)?.focus??ids.find(i=>!done(0,i)||!done(1,i))??45))
 function choose(i){set('pick'+day(),String(i));closeBox();window.scrollTo(0,0);toast('Today’s focus updated')}
 function picker(){show('Choose today’s focus',`<label>Shared video<select id="choice">${ids.map(i=>`<option value="${i}" ${i===pick()?'selected':''}>${i+1}. ${course[i][0]}</option>`).join('')}</select></label><button class="btn primary" onclick="choose(+$('choice').value)">Set for today</button>`)}
 function mark(p,i){if(me!==p)return;if(done(p,i)){show('Undo completion?',`<p>${n(p)} completed #${i+1} on ${esc(done(p,i))}.</p><button class="btn" onclick="closeBox();set('d${p}_${i}','')">Mark unfinished</button>`);return}
-const todayKey=day();if(!db['pick'+todayKey])enqueue('pick'+todayKey,String(pick()));set('d'+p+'_'+i,todayKey);toast(n(p).replaceAll('&amp;','&')+' completed #'+(i+1)+' today')}
+const todayKey=day()
+set('d'+p+'_'+i,todayKey,db['pick'+todayKey]?undefined:pick())}
 
 function renderStatus(){
 $('nav').innerHTML=['Dashboard','Notes','Project'].map(t=>`<button class="${tab===t?'active':''}" onclick="tab='${t}';render()">${icon(t)}${t}</button>`).join('')

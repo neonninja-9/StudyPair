@@ -70,13 +70,65 @@ public class StudyPair {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
 
-    @PutMapping("/api/study")
-    public Map<String,Long> write(HttpServletRequest request,
-                                  @RequestBody Edit e) {
+    private int editingProfile(HttpServletRequest request) {
         int me = accounts.user(request);
         if (!Integer.toString(me).equals(request.getHeader("X-StudyPair")))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        validate(e,me);
+        return me;
+    }
+
+    public record Completion(Boolean completed, long revision, Integer focus) {}
+
+    // The client supplies intent, never the owner or completion date.
+    @PostMapping("/api/study/videos/{video}")
+    public Map<String,Object> complete(HttpServletRequest request, @PathVariable("video") int video,
+                                       @RequestBody Completion change) {
+        int me = editingProfile(request);
+        if (video < 0 || video >= 46 || change.completed()==null || change.revision()<0 ||
+            (change.focus()!=null && (change.focus()<0 || change.focus()>=46)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        String day = LocalDate.now(INDIA).toString();
+        String key = "d"+me+"_"+video;
+        String value = change.completed() ? day : "";
+        long revision = change.revision()+1;
+        if (!store(new Edit(key,value,change.revision()))) {
+            // Another tab already updated the row, or a successful reply was lost.
+            Document current = entries.find(eq("_id",key)).first();
+            if (current==null) throw new ResponseStatusException(HttpStatus.CONFLICT);
+            revision = ((Number)current.get("revision")).longValue();
+            value = current.getString("value");
+            boolean alreadyDone = !value.isEmpty();
+            if (change.completed() != alreadyDone)
+                throw new ResponseStatusException(HttpStatus.CONFLICT);
+            return Map.of("revision",revision,"value",value);
+        }
+        if (change.completed() && change.focus()!=null) {
+            // Both profiles can finish at once. Never replace an existing daily choice.
+            try {
+                store(new Edit("pick"+day,Integer.toString(change.focus()),0));
+            } catch (MongoException ex) {
+                // The completion is already committed. The shared focus is optional.
+                System.getLogger(StudyPair.class.getName()).log(System.Logger.Level.WARNING,
+                    "Completion saved but daily focus could not be initialized.");
+            }
+        }
+        return Map.of("revision",revision,"value",value);
+    }
+
+    @PutMapping("/api/study")
+    public Map<String,Long> write(HttpServletRequest request,
+                                  @RequestBody Edit e) {
+        validate(e,editingProfile(request));
+        if (!store(e)) {
+            Document current = entries.find(eq("_id",e.key())).first();
+            if (current==null || !e.value().equals(current.getString("value")) ||
+                ((Number)current.get("revision")).longValue()!=e.revision()+1)
+                throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        return Map.of("revision",e.revision()+1);
+    }
+
+    private boolean store(Edit e) {
         long version = e.revision()+1;
         var doc = new Document("_id",e.key()).append("value",e.value()).append("revision",version);
         // A stale browser cannot silently overwrite a newer change to the same item.
@@ -84,13 +136,13 @@ public class StudyPair {
             try { entries.insertOne(doc); }
             catch (MongoWriteException ex) {
                 if (ex.getCode()!=11000) throw ex;
-                throw new ResponseStatusException(HttpStatus.CONFLICT);
+                return false;
             }
         } else if (entries.replaceOne(and(eq("_id",e.key()),eq("revision",e.revision())),doc)
                           .getMatchedCount()==0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT);
+            return false;
         }
-        return Map.of("revision",version);
+        return true;
     }
 
     @ExceptionHandler(MongoException.class)

@@ -30,19 +30,7 @@ public class Accounts {
     private final MongoCollection<Document> users, sessions;
     private final Environment env;
     private final boolean secure;
-    private static final System.Logger LOG = System.getLogger(Accounts.class.getName());
-
-    // Session expiry is enforced on every request. The index only reclaims expired rows.
-    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
-    public void prepareSessions() {
-        Thread.startVirtualThread(() -> {
-            try {
-                sessions.createIndex(new Document("expires",1), new IndexOptions().expireAfter(0L,TimeUnit.SECONDS));
-            } catch (MongoException ex) {
-                LOG.log(System.Logger.Level.WARNING,"Could not prepare session expiry index. Check Atlas permissions and network.");
-            }
-        });
-    }
+    private volatile boolean indexReady;
     private final ArrayDeque<Long> attempts = new ArrayDeque<>();
 
     public Accounts(MongoTemplate mongo, Environment env,
@@ -124,32 +112,21 @@ public class Accounts {
     int user(HttpServletRequest request) {
         String id = sessionId(request);
         if (id.isEmpty()) throw new ResponseStatusException(UNAUTHORIZED);
-        // Check expiry and the account's password version in a single Atlas round trip.
-        Document session = sessions.aggregate(List.of(
-            new Document("$match",new Document("_id",id).append("expires",new Document("$gt",new Date()))),
-            new Document("$lookup",new Document("from","study_users").append("localField","user")
-                .append("foreignField","_id").append("as","account")),
-            new Document("$unwind","$account"),
-            new Document("$match",new Document("$expr",new Document("$eq",List.of("$version","$account.version")))),
-            new Document("$project",new Document("user",1).append("_id",0))
-        )).first();
+        Document session = sessions.find(and(eq("_id",id),gt("expires",new Date()))).first();
         if (session == null) throw new ResponseStatusException(UNAUTHORIZED);
-        return session.getInteger("user");
+        int me = session.getInteger("user");
+        if (users.find(and(eq("_id",me),eq("version",session.getString("version")))).first()==null)
+            throw new ResponseStatusException(UNAUTHORIZED);
+        return me;
     }
 
-    static long elapsed(long start) {
-        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start);
-    }
-
-    int authenticate(Login login, HttpServletRequest req, HttpServletResponse res) {
+    @PostMapping(value="/login", headers="X-StudyPair", consumes="application/json")
+    public Map<String,Integer> login(@RequestBody Login login, HttpServletRequest req, HttpServletResponse res) {
         throttle();
         int me = "Gourav".equals(login.username()) ? 0 : "Sourav".equals(login.username()) ? 1 : -1;
         if (me < 0 || login.password()==null || login.password().length()>128)
             throw new ResponseStatusException(UNAUTHORIZED);
-        long lookup = System.nanoTime();
         Document user = users.find(eq("_id",me)).first();
-        long lookupMs = elapsed(lookup);
-        long check = System.nanoTime();
         if (user == null) {
             String setup = initial(me == 0 ? "GOURAV" : "SOURAV");
             if (setup.isBlank() || setup.length()<12 || setup.length()>128 ||
@@ -163,17 +140,17 @@ public class Accounts {
                 throw ex;
             }
         } else verify(user,login.password());
-        long checkMs = elapsed(check);
-        long write = System.nanoTime();
+        if (!indexReady) {
+            sessions.createIndex(new Document("expires",1), new IndexOptions().expireAfter(0L,TimeUnit.SECONDS));
+            indexReady = true;
+        }
         long seconds = (login.remember() ? Duration.ofDays(30) : Duration.ofHours(12)).toSeconds();
         String token = random();
-        String previous = sessionId(req);
-        if (!previous.isEmpty()) sessions.deleteOne(eq("_id",previous));
+        sessions.deleteOne(eq("_id",sessionId(req)));
         sessions.insertOne(new Document("_id",digest(token)).append("user",me)
             .append("version",user.getString("version")).append("expires",Date.from(Instant.now().plusSeconds(seconds))));
         cookie(res,token,login.remember() ? seconds : -1);
-        res.addHeader("Server-Timing","profile;dur="+lookupMs+", verify;dur="+checkMs+", session;dur="+elapsed(write));
-        return me;
+        return Map.of("me",me);
     }
 
     @PostMapping(value="/password", headers="X-StudyPair", consumes="application/json")
