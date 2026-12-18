@@ -1,0 +1,21 @@
+target/
+.env*
+*.log
+.idea/
+*.iml
+
+# Local settings, secrets and private keys
+application-local.*
+application-secrets.*
+secrets/
+*.pem
+*.key
+*.p12
+*.jks
+*.pfx
+*.keystore
+*.env
+*.zip
+.vscode/
+.DS_Store
+Thumbs.db
